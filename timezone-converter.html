@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timezone Converter</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 30px;
+        }
+
+        .output-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .output-item {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+            border-left: 5px solid #007bff;
+        }
+
+        .output-label {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .output-value {
+            font-size: 2.5em;
+            color: #007bff;
+            user-select: all;
+            cursor: pointer;
+            padding: 10px;
+            background: white;
+            border-radius: 3px;
+            border: 2px solid #ddd;
+            width: 100%;
+            font-family: 'Courier New', monospace;
+        }
+
+        .output-value:hover {
+            background: #e3f2fd;
+            border-color: #007bff;
+        }
+
+        .output-value:focus {
+            outline: none;
+            border-color: #007bff;
+            background: #f0f8ff;
+        }
+    </style>
+</head>
+<body>
+    <h1>Timezone Converter</h1>
+
+    <div class="output-section">
+        <div class="output-item">
+            <div class="output-label">JST (Japan Standard Time):</div>
+            <input type="datetime-local" class="output-value" id="jstInput">
+        </div>
+
+        <div class="output-item">
+            <div class="output-label">GMT (Greenwich Mean Time):</div>
+            <input type="datetime-local" class="output-value" id="gmtInput">
+        </div>
+
+        <div class="output-item">
+            <div class="output-label">PST (Pacific Standard Time):</div>
+            <input type="datetime-local" class="output-value" id="pstInput">
+        </div>
+
+        <div class="output-item">
+            <div class="output-label">Unix Timestamp:</div>
+            <input type="text" class="output-value" id="timestampInput" placeholder="1762817280">
+        </div>
+    </div>
+
+    <script>
+        const jstInput = document.getElementById('jstInput');
+        const gmtInput = document.getElementById('gmtInput');
+        const pstInput = document.getElementById('pstInput');
+        const timestampInput = document.getElementById('timestampInput');
+
+        let updating = false; // Prevent circular updates
+
+        // Helper function to format date to datetime-local format using UTC components
+        function formatDatetimeLocalUTC(date) {
+            const year = date.getUTCFullYear();
+            const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(date.getUTCDate()).padStart(2, '0');
+            const hours = String(date.getUTCHours()).padStart(2, '0');
+            const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+            return `${year}-${month}-${day}T${hours}:${minutes}`;
+        }
+
+        // Update all fields from a UTC date object
+        function updateAllFromUTC(utcDate, skipField = null) {
+            if (updating) return;
+            updating = true;
+
+            // JST (UTC+9)
+            const jstDate = new Date(utcDate.getTime() + 9 * 60 * 60 * 1000);
+            if (skipField !== 'jst') {
+                jstInput.value = formatDatetimeLocalUTC(jstDate);
+            }
+
+            // GMT (UTC+0)
+            if (skipField !== 'gmt') {
+                gmtInput.value = formatDatetimeLocalUTC(utcDate);
+            }
+
+            // PST (UTC-8)
+            const pstDate = new Date(utcDate.getTime() - 8 * 60 * 60 * 1000);
+            if (skipField !== 'pst') {
+                pstInput.value = formatDatetimeLocalUTC(pstDate);
+            }
+
+            // Unix timestamp
+            if (skipField !== 'timestamp') {
+                timestampInput.value = Math.floor(utcDate.getTime() / 1000);
+            }
+
+            updating = false;
+        }
+
+        // Convert from JST input
+        jstInput.addEventListener('input', function() {
+            if (!this.value) return;
+            const [datePart, timePart] = this.value.split('T');
+            const [year, month, day] = datePart.split('-').map(Number);
+            const [hour, minute] = timePart ? timePart.split(':').map(Number) : [0, 0];
+            // JST input - subtract 9 hours to get UTC
+            const utcDate = new Date(Date.UTC(year, month - 1, day, hour - 9, minute, 0));
+            updateAllFromUTC(utcDate, 'jst');
+        });
+
+        // Convert from GMT input
+        gmtInput.addEventListener('input', function() {
+            if (!this.value) return;
+            const [datePart, timePart] = this.value.split('T');
+            const [year, month, day] = datePart.split('-').map(Number);
+            const [hour, minute] = timePart ? timePart.split(':').map(Number) : [0, 0];
+            // GMT input is already UTC
+            const utcDate = new Date(Date.UTC(year, month - 1, day, hour, minute, 0));
+            updateAllFromUTC(utcDate, 'gmt');
+        });
+
+        // Convert from PST input
+        pstInput.addEventListener('input', function() {
+            if (!this.value) return;
+            const [datePart, timePart] = this.value.split('T');
+            const [year, month, day] = datePart.split('-').map(Number);
+            const [hour, minute] = timePart ? timePart.split(':').map(Number) : [0, 0];
+            // PST input - add 8 hours to get UTC
+            const utcDate = new Date(Date.UTC(year, month - 1, day, hour + 8, minute, 0));
+            updateAllFromUTC(utcDate, 'pst');
+        });
+
+        // Convert from timestamp input
+        timestampInput.addEventListener('input', function() {
+            const timestamp = parseInt(this.value);
+            if (isNaN(timestamp)) return;
+            const utcDate = new Date(timestamp * 1000);
+            updateAllFromUTC(utcDate, 'timestamp');
+        });
+
+        // Set default to current time
+        const now = new Date();
+        updateAllFromUTC(now);
+    </script>
+</body>
+</html>
